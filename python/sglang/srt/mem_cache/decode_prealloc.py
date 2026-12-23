@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from enum import Enum, auto
-from typing import TYPE_CHECKING, Dict, Iterable, Optional, Sequence, Tuple
+from typing import TYPE_CHECKING, Callable, Dict, Iterable, Optional, Sequence, Tuple
 
 import msgspec
 import torch
@@ -120,6 +120,7 @@ class DecodePreallocator:
         tree_cache: Optional[BasePrefixCache] = None,
         full_counters: bool = False,
         hisparse: Optional[HiSparseCoordinator] = None,
+        logical_capacity: Optional[Callable[[], int]] = None,
     ):
         self.requests = requests
         self.allocator = allocator
@@ -128,6 +129,7 @@ class DecodePreallocator:
         self.tree_cache = tree_cache
         self.full_counters = full_counters
         self.hisparse = hisparse
+        self.logical_capacity = logical_capacity
 
     def input_capacity(self, full: int, window: Optional[int]) -> int:
         # A window allocated for the entire prompt also limits the input.
@@ -235,6 +237,9 @@ class DecodePreallocator:
                 f"state_slots={demand.state_slots}"
             )
         if fits is None:
+            # A host-backed logical pool can outgrow its device buffers.
+            if self.logical_capacity is not None:
+                capacity = self.logical_capacity()
             # Fixed pools compare raw input length, but charge reserved window pages.
             length = pre_alloc_fill_len(req)
             if length > capacity:
