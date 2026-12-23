@@ -893,7 +893,7 @@ class TestDecodePreallocReclaim(CustomTestCase):
                 last_device_node=None,
             )
         )
-        queue._reclaim_prealloc_capacity = MagicMock(
+        queue.preallocator.reclaim = MagicMock(
             return_value="KV eviction insufficient: needed=8, available=4"
         )
         with (
@@ -905,7 +905,7 @@ class TestDecodePreallocReclaim(CustomTestCase):
                 ([], [decode_req]),
             )
 
-        queue._reclaim_prealloc_capacity.assert_called_once()
+        queue.preallocator.reclaim.assert_called_once()
         queue._pre_alloc.assert_not_called()
         self.assertEqual(
             abort.call_args.kwargs["status_code"], HTTPStatus.SERVICE_UNAVAILABLE
@@ -1035,7 +1035,7 @@ class TestDecodePreallocReclaim(CustomTestCase):
                         disaggregation_decode_enable_radix_cache=True
                     ),
                     patch(
-                        "sglang.srt.disaggregation.decode.ensure_mamba_capacity",
+                        "sglang.srt.mem_cache.decode_prealloc.ensure_mamba_capacity",
                         return_value=True,
                     ),
                     patch("sglang.srt.disaggregation.decode.restore_kv_cache"),

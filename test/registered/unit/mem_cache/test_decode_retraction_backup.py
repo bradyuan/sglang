@@ -1448,8 +1448,7 @@ class TestDecodeRetractionBackup(CustomTestCase):
             move([req], queue.retracted_queue)
             with (
                 patch.object(queue, "_admission_budget"),
-                patch.object(queue.preallocator, "required", return_value=(0, {})),
-                patch.object(queue, "_admit_preallocation", return_value=True),
+                patch.object(queue.preallocator, "admit_resume", return_value=True),
                 patch.object(queue, "_pre_alloc", side_effect=pre_alloc),
                 torch.cuda.stream(queue.scheduler.schedule_stream),
             ):
