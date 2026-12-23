@@ -443,7 +443,6 @@ def _deferring_queue(decode_reqs):
     queue.gloo_group = object()
     queue.queue = decode_queue(ListKind.PD_PREALLOC, decode_reqs)
     queue.retracted_queue = []
-    queue.num_reserved_decode_tokens = 0
     queue._num_published_destinations = 0
     queue._defer_publish = True
     queue._pending_publish = []
@@ -544,7 +543,6 @@ class TestDeferredDestinationPublish(CustomTestCase):
             tree_cache=queue.tree_cache,
             bind_window_tails=False,
         )
-        queue.num_reserved_decode_tokens = -2
         queue.scheduler.last_batch = SimpleNamespace(
             reqs=[object()], forward_mode=SimpleNamespace(is_prebuilt=lambda: True)
         )
@@ -576,7 +574,6 @@ class TestDeferredDestinationPublish(CustomTestCase):
         queue = _deferring_queue([first, retry])
         queue.scheduler.enable_decode_hicache = True
         queue.scheduler.tp_worker.is_hybrid_swa = False
-        queue.num_reserved_decode_tokens = 2
         queue.token_to_kv_pool_allocator = TokenToKVPoolAllocator(
             12, torch.bfloat16, "cpu", None, False
         )
@@ -1016,7 +1013,6 @@ class TestDecodePreallocReclaim(CustomTestCase):
                 queue.transfer_queue = SimpleNamespace(
                     queue=decode_queue(ListKind.PD_RECEIVING)
                 )
-                queue.num_reserved_decode_tokens = 0
                 tree_cache.evictable_size.return_value = 48
                 queue.preallocator = DecodePreallocator(
                     queue.req_to_token_pool,

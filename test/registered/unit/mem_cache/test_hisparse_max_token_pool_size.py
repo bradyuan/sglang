@@ -66,7 +66,6 @@ def _make_prealloc_queue(
     """Build a minimal DecodePreallocQueue for _check_if_req_exceed_kv_capacity."""
     queue = DecodePreallocQueue.__new__(DecodePreallocQueue)
     queue.max_total_num_tokens = max_total_num_tokens
-    queue.num_reserved_decode_tokens = 0
     queue.token_to_kv_pool_allocator = separate_buffer_allocator_double(
         page_size=1, size_swa=10**9
     )
