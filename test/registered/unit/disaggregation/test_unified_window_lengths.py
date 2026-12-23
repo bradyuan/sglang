@@ -131,7 +131,7 @@ class _HostPool:
         return torch.arange(n, dtype=torch.int64)
 
     def free(self, indices):
-        pass
+        self.taken.remove(len(indices))
 
     def peer_write_indices(self, indices):
         # Not a shared compacting pool: the peer writes the slots as allocated.
@@ -160,15 +160,35 @@ def _host_receive_queue(storage, sliding_window_size):
         token_to_kv_pool_allocator=SimpleNamespace(page_size=_PAGE),
         _send_kv_metadata=Mock(),
     )
-    queue._host_receive_keeps_reserve = lambda num_tokens, window_num_tokens: (
-        DecodePreallocQueue._host_receive_keeps_reserve(
-            queue, num_tokens, window_num_tokens
-        )
-    )
     return queue, window_pools
 
 
 class TestUnifiedWindowLengths(CustomTestCase):
+    def test_failed_host_receive_releases_every_earlier_pool(self):
+        """A later window can run out of slots after earlier pools allocated.
+        No destination can be published or held by the request in that case.
+        """
+        storage = _storage()
+        for failed in range(1 + len(_window_sub_pools(storage))):
+            with self.subTest(failed=failed):
+                queue, windows = _host_receive_queue(storage, _TARGET_WINDOW)
+                pools = [
+                    queue.host_pool,
+                    *(entry[1] for entry in queue.host_window_entries),
+                ]
+                pools[failed].alloc = lambda n: None
+                queue.tree_cache.host_pool_group.free = lambda indices, pool: windows[
+                    pool
+                ].free(indices)
+                req = SimpleNamespace(origin_input_ids=[1] * 64, kv=ReqKvInfo())
+                receive = SimpleNamespace(req=req, host_staged=False)
+                self.assertFalse(DecodePreallocQueue._pre_alloc_host(queue, receive))
+                for pool in pools:
+                    self.assertFalse(pool.taken)
+                self.assertIsNone(req.kv.retraction_backup)
+                self.assertFalse(receive.host_staged)
+                queue._send_kv_metadata.assert_not_called()
+
     def test_each_window_entry_receives_its_own_tail_on_host(self):
         storage = _storage()
         for seq_len in (5, 23, 37, 64):
